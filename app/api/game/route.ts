@@ -1,5 +1,5 @@
 import {env} from 'cloudflare:workers'
-import {getChatGPTUser} from '../../chatgpt-auth'
+import {account} from './account'
 import {adminRequest} from './console'
 import {normalizeHandle,handleError} from '../../../lib/identity'
 import {stage} from '../../../lib/levels'
@@ -9,27 +9,26 @@ const fail=(error:string,status=400)=>reply({error},status)
 const balance="(SELECT coalesce(sum(qty),0) FROM orders WHERE orders.uid=players.uid AND status='active')+(SELECT coalesce(sum(delta),0) FROM changes WHERE changes.target=players.code)-spent"
 export async function POST(req:Request){
  if(req.headers.get("x-luma")!=="1"||!req.headers.get("content-type")?.startsWith("application/json"))return fail("Geçersiz istek",403)
- const who=await getChatGPTUser()
- const local=process.env.NODE_ENV==="development"
- const uid=who?.userId||(local?'preview':null)
- if(!uid)return reply({signin:true},401)
+ if(Number(req.headers.get("content-length"))>8192)return fail('İstek çok uzun.',413)
+ if(req.headers.get('sec-fetch-site')==='cross-site')return fail('İzin yok.',403)
  const db=env.DB!
  const q=(s:string,...args:any[])=>db.prepare(s).bind(...args)
  const body=await req.json().catch(()=>null) as any
- if(!body||typeof body.op!=='string')return fail('İşlem eksik.')
+ if(!body||typeof body.op!=='string'||JSON.stringify(body).length>8192)return fail('İşlem eksik.')
  const {op,id,level}=body
  const now=Date.now(),day=new Date(now+10800000).toISOString().slice(0,10)
+ const shop=await q('SELECT * FROM store WHERE id=1').first<any>()||{owner:'',a:15,b:25,c:50,info:''}
+ if(['activate','cancel','approve','reject','reopen','revoke','reply'].includes(op)&&!id)return fail('İşlem numarası gerekli.')
+ if(id!==undefined&&(typeof id!=='string'||id.length!==36))return fail('Geçersiz işlem numarası.')
+ if(body.console===true)return adminRequest(req,body,q,shop,balance,day)
+ const uid=await account(req,body,q,day)
+ if(typeof uid!=='string')return uid
  const get=()=>q("SELECT *, "+balance+" AS extra FROM players WHERE uid=?",uid).first<any>()
  let p=await get()
- if(!p){
-  await q("INSERT OR IGNORE INTO players(uid,day,code,joined) VALUES(?,?,?,?)",uid,day,crypto.randomUUID().slice(0,8).toUpperCase(),now).run()
-  p=await get()
- }
+ if(!p)return reply({signin:true},401)
  if(p.day!==day){await q("UPDATE players SET used=0,day=? WHERE day<? AND uid=?",day,day,uid).run();p=await get()}
- const shop=await q('SELECT * FROM store WHERE id=1').first<any>()||{owner:'',a:15,b:25,c:50,info:''}
- if(body.console===true)return adminRequest(req,body,q,p,shop,balance,day)
  if(!['state','availability','register','support','buy','activate','cancel','start','track','sync','pause','resume','finish'].includes(op))return fail('Geçersiz işlem.',403)
- const admin=!shop.owner||uid===shop.owner
+ const admin=false
  const prices:any={5:shop.a,10:shop.b,25:shop.c}
  if(now-p.seen>=12000)await q('UPDATE players SET seen=? WHERE uid=?',now,uid).run()
  const current=p.track?1000000+p.night:p.level
@@ -40,6 +39,7 @@ export async function POST(req:Request){
   if(error)return fail(error)
   const other=await q('SELECT 1 FROM players WHERE handle=? AND uid<>?',h,uid).first()
   if(op==='availability')return reply({free:!other})
+  if(h!==p.handle)return fail('Giriş adını değiştiremezsin. Görünen adını düzenleyebilirsin.',409)
   if(other)return fail('Bu kullanıcı adı alınmış.',409)
   const name=String(body.name||'').normalize('NFC').trim().replace(/ +/g,' ')||h
   if(!/^[\p{L}\p{N} _.-]{2,22}$/u.test(name))return fail('Görünen ad 2–22 karakter olmalı.')
@@ -69,7 +69,8 @@ export async function POST(req:Request){
  }else if(['sync','pause','resume','finish'].includes(op)&&p.active&&current===level){
   const value=Math.min(100000,Math.max(0,Math.floor(Number(body.value)||0)))
   if(op==='finish'&&value===100000){
-   await q("UPDATE players SET active=0,running=0,progress=0,"+field+"="+field+"+1,stamp=?,sleep=0 WHERE uid=? AND active=1 AND track=? AND "+field+"=?",now,uid,p.track,expected).run()
+   const streak=p.lastPlay===day?p.streak:p.lastPlay===new Date(now+10800000-86400000).toISOString().slice(0,10)?p.streak+1:1
+   await q("UPDATE players SET active=0,running=0,progress=0,"+field+"="+field+"+1,stamp=?,sleep=0,lastPlay=?,streak=?,best=max(best,?) WHERE uid=? AND active=1 AND track=? AND "+field+"=?",now,day,streak,streak,uid,p.track,expected).run()
   }else{
    if(op==='sync'&&!p.running)return fail("Oyun duraklatıldı.")
    await q("UPDATE players SET progress=max(progress,?),stamp=?,running=?,sleep=? WHERE uid=? AND active=1 AND track=? AND "+field+"=? AND stamp=?",
@@ -83,6 +84,6 @@ export async function POST(req:Request){
  const key=p.track?1000000+p.night:p.level
  const until=p.sleep?Math.min(p.sleep,now):now
  const value=Math.min(100000,p.progress+(p.running?Math.max(0,until-p.stamp)*100000/stage(key).duration:0))
- return reply({level:key,main:p.level,night:p.night,track:p.track,avatar:p.avatar,handle:p.handle,frozen:!!p.frozen,support,updates,active:!!p.active,running:!!p.running&&(!p.sleep||p.sleep>now),sleep:p.sleep>now?p.sleep:0,value,remaining:5-p.used,extra:p.extra,code:p.code,name:p.name,orders,admin,prices,info:shop.info})
+ return reply({played:p.lastPlay===day,streak:p.lastPlay&&p.lastPlay>=new Date(now+10800000-86400000).toISOString().slice(0,10)?p.streak:0,best:p.best,level:key,main:p.level,night:p.night,track:p.track,avatar:p.avatar,handle:p.handle,frozen:!!p.frozen,support,updates,active:!!p.active,running:!!p.running&&(!p.sleep||p.sleep>now),sleep:p.sleep>now?p.sleep:0,value,remaining:5-p.used,extra:p.extra,code:p.code,name:p.name,orders,admin,prices,info:shop.info})
 }
 function validSleep(x:number,n:number){return Number.isSafeInteger(x)&&x>n&&x<=n+7200000?x:0}

@@ -25,3 +25,10 @@ now+=600000
 const r=run('state')
 assert.equal(r.main,4);assert.equal(r.night,3);assert.equal(r.remaining,5)
 console.log('Cihaz kaydı, iki seri, günlük kota, duraklatma ve gece yarısı yenilemesi doğrulandı.')
+assert.equal(r.streak,1);assert.equal(r.played,false)
+run('start',{level:4});run('finish',{level:4,value:100000})
+assert.equal(run('state').streak,2)
+now+=2*86400000
+assert.equal(run('state').streak,0)
+assert.equal(run('state').best,2)
+console.log('Günlük seri ve rekor doğrulandı.')

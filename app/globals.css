@@ -109,3 +109,25 @@ aside{z-index:6;position:absolute;top:calc(10dvh + env(safe-area-inset-top));bor
 .shade{transition:opacity .35s}
 @media(max-height:575px){.quicktools{margin:0;min-height:24px}.quicktools button{min-height:26px}.entrance .paths{gap:6px}.entrance .welcome{margin-top:15px}.entrance .welcome h1{font-size:46px}}
 @media(max-height:520px) and (min-aspect-ratio:13/10){.entrance .paths{width:82%}.entrance .scene{height:96dvh;top:2dvh}}
+.paths .entryOptions{display:flex;justify-content:center;gap:20px;align-items:center;color:#f1e6ff}
+.entryOptions button{min-height:42px;font-size:15px}
+.entryOptions i{width:1px;height:14px;background:#ddc8ff49}
+.access{overflow:auto;padding:24px 16px;justify-content:safe center;user-select:text}
+.accessBox{width:min(416px,100%);padding:24px clamp(20px,6vw,32px) 28px;border-radius:28px;background:linear-gradient(140deg,#27254aed,#12142efa);border:1px solid #d6d0ff38;box-shadow:0 20px 80px #04051d77;backdrop-filter:blur(18px)}
+.accessTitle{font:32px Georgia,serif;color:var(--gold);display:flex;align-items:center;justify-content:center;gap:8px;position:relative;margin-bottom:22px}
+.accessTitle button{position:absolute;left:0;color:white}
+.accessBox button.link{gap:8px;padding-top:17px}
+.accessBox small{line-height:1.45}
+.helptext{margin:14px 0 6px}
+.pw{position:relative;display:block}
+.pw input[type]{padding-right:48px}
+.pw button{position:absolute;right:0;top:0;height:100%;width:48px;color:#cbc4e1}
+label.remember{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+label.remember input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:#ffdbac;flex:none}
+.alert{color:#ffb5b5}
+.backup{text-align:center}
+.backup>svg{color:var(--gold)}
+.backup code{display:block;color:var(--gold);background:#0e1229;border-radius:16px;padding:17px 12px;user-select:all;font:600 18px/1.65 monospace;overflow-wrap:anywhere;letter-spacing:1px}
+.diary{padding:15px 16px;border-radius:16px;border:1px solid #ffdfaf30;background:linear-gradient(120deg,#ffce9b15,#b692fa0a)}
+.diary small{margin-top:5px}
+@media(max-height:600px) and (orientation:landscape){.entrance .paths{gap:2px;margin-bottom:8px}.entrance .welcome{margin-top:8px}.entrance .welcome h1{font-size:37px}}

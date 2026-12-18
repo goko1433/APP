@@ -15,3 +15,6 @@
 .gatebox{width:min(408px,100%);flex:none}.gate{overflow-x:hidden}.console label{min-width:0}
 @media(max-width:430px){.gatebox{padding:30px 22px}.adminhead{gap:9px}.gatebox h1{font-size:34px}.adminhead span{font-size:13px}.adminhead button{font-size:14px}}
 .gatebox input[type="text"]{font-size:17px;letter-spacing:.25px}
+.gatebox input:not([name=pin]){letter-spacing:normal;font-size:16px}
+.gatebox input[name=device]{text-align:left}
+.gate{justify-content:safe center;gap:16px}

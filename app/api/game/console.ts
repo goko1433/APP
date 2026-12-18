@@ -1,34 +1,35 @@
+import {limited,readCookie,makeCookie} from './account'
 import {env} from 'cloudflare:workers'
 type Query=(sql:string,...args:any[])=>D1PreparedStatement
 const respond=(d:unknown,status=200,cookie='')=>Response.json(d,{status,headers:{'Cache-Control':'private, no-store',...(cookie?{'Set-Cookie':cookie}:{})}})
 const fail=(error:string,code=400)=>respond({error},code)
 const sha=async (s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')
-export async function adminRequest(req:Request,body:any,q:Query,p:any,shop:any,balance:string,day:string){
- const {op,id}=body,now=Date.now(),cut=now-55000,uid=p.uid
+export async function adminRequest(req:Request,body:any,q:Query,shop:any,balance:string,day:string){
+ const {op,id}=body,now=Date.now(),cut=now-55000,uid=shop.owner||'console-owner'
  const batch=(queries:D1PreparedStatement[])=>env.DB!.batch(queries)
- const actor=p.code
+ const actor='LUMA'
  const log=(target:string,detail:string)=>q("INSERT INTO changes(id,at,actor,target,detail) VALUES(?,?,?,?,?)",crypto.randomUUID(),now,actor,target,detail)
  const token=req.headers.get('cookie')?.match(/(?:^|;\s*)luma_console=([a-f0-9-]+)/)?.[1]||''
  const cookie=(s:string,age:number)=>'luma_console='+s+'; HttpOnly; SameSite=Strict; Path=/api/game; Max-Age='+age+(process.env.NODE_ENV==='development'?'':'; Secure')
  if(op==='logout'){
-  await q("DELETE FROM sessions WHERE uid=? AND token=?",uid,await sha(token)).run()
+  await q("DELETE FROM sessions WHERE uid=? AND token=?",uid,await sha(token+env.LUMA_DEVICE)).run()
   return respond({out:true},200,cookie('',0))
  }
- if(op==='login'){
-  if((shop.owner&&uid!==shop.owner)||p.blocked>now)return fail("Bu hesap için yönetici erişimi kapalı.",403)
-  if(body.username!=='admin'||!env.LUMA_PIN||env.LUMA_PIN!==body.pin){
-   await q("UPDATE players SET failures=(failures+1)%5,blocked=CASE WHEN failures>=4 THEN ? ELSE 0 END WHERE uid=?",now+300000,uid).run()
-   return fail(p.failures>=4?"5 dakika sonra tekrar dene.":"Kullanıcı adı veya şifre hatalı.",403)
-  }
-  if(!shop.owner){
-   await q("INSERT OR IGNORE INTO store(id,owner) VALUES(1,?)",uid).run()
-   if(!(await q("SELECT 1 FROM store WHERE id=1 AND owner=?",uid).first()))return fail("Yönetici erişimi kapalı.",403)
-  }
-  const secret=crypto.randomUUID()+crypto.randomUUID()
-  await batch([q("DELETE FROM sessions WHERE expires<=?",now),q("UPDATE players SET failures=0,blocked=0 WHERE uid=?",uid),q("INSERT INTO sessions VALUES(?,?,?)",await sha(secret),uid,now+1800000),log(actor,"Yönetici girişi")])
-  return respond({ok:true},200,cookie(secret,1800))
+ if(op==='login'||op==='paired'){
+  const device=readCookie(req,'luma_device')
+  const paired=!!(device&&env.LUMA_DEVICE&&await q("SELECT 1 FROM sessions WHERE token=? AND uid=? AND expires>?",await sha(device+env.LUMA_DEVICE),'device:'+uid,now).first())
+  if(op==='paired')return respond({paired})
+  if(await limited(req,q,'admin',8))return fail("Çok fazla deneme. 5 dakika sonra tekrar dene.",429)
+  if(!env.LUMA_DEVICE||(!paired&&body.device!==env.LUMA_DEVICE)||body.username!=='admin'||!env.LUMA_PIN||env.LUMA_PIN!==body.pin)return fail('Yönetici bilgilerini ve cihaz anahtarını kontrol et.',403)
+  const secret=crypto.randomUUID()+crypto.randomUUID(),trust=crypto.randomUUID()+crypto.randomUUID()
+  const actions=[q("INSERT OR IGNORE INTO store(id,owner) VALUES(1,?)",uid),q("DELETE FROM sessions WHERE expires<=?",now),q("INSERT INTO sessions VALUES(?,?,?)",await sha(secret+env.LUMA_DEVICE),uid,now+1800000),log(actor,"Yönetici girişi")]
+  if(!paired&&body.trust)actions.push(q('INSERT INTO sessions VALUES(?,?,?)',await sha(trust+env.LUMA_DEVICE),'device:'+uid,now+7776000000))
+  await batch(actions)
+  const res=respond({ok:true},200,cookie(secret,1800))
+  if(!paired&&body.trust)res.headers.append('Set-Cookie',makeCookie('luma_device',trust,7776000))
+  return res
  }
- if(!token||shop.owner!==uid||!await q("SELECT 1 FROM sessions WHERE token=? AND uid=? AND expires>?",await sha(token),uid,now).first())return fail('Yönetici girişi gerekli.',401)
+ if(!env.LUMA_DEVICE||!token||shop.owner!==uid||!await q("SELECT 1 FROM sessions WHERE token=? AND uid=? AND expires>?",await sha(token+env.LUMA_DEVICE),uid,now).first())return fail('Yönetici girişi gerekli.',401)
  if(op==='settings'){
    const {a,b,c,info}=body
    if(![a,b,c].every(x=>Number.isInteger(x)&&x>0&&x<=99999)||typeof info!=='string'||info.length>450)return fail("Fiyatları ve açıklamayı kontrol et.")
@@ -54,7 +55,7 @@ export async function adminRequest(req:Request,body:any,q:Query,p:any,shop:any,b
     if(!r.meta.changes)return fail('Yetersiz bakiye veya yinelenen işlem.')
    }else{
     if(uid===target.uid&&op==='freeze')return fail('Kendi hesabını kısıtlayamazsın.')
-    const [set,label]=op==='freeze'?['frozen=1,running=0','Oyun erişimi durduruldu']:op==='unfreeze'?['frozen=0','Erişim açıldı']:["handle=NULL,name=''","Oyuncu adı sıfırlandı"]
+    const [set,label]=op==='freeze'?['frozen=1,running=0','Oyun erişimi durduruldu']:op==='unfreeze'?['frozen=0','Erişim açıldı']:["name=coalesce(handle,'')","Görünen ad sıfırlandı"]
     await batch([q('UPDATE players SET '+set+' WHERE uid=?',target.uid),log(target.code,label)])
    }
  }else if(op==='admin'){
@@ -72,7 +73,7 @@ export async function adminRequest(req:Request,body:any,q:Query,p:any,shop:any,b
     fields+=',o.id,o.created,o.updated,o.question,o.answer,o.closed';from="support o JOIN players p ON o.uid=p.uid";sort="o.closed,o.updated DESC"
     if(filter==='open'||filter==='closed')conditions.push(filter==='open'?'o.closed=0':'o.closed=1')
    }else if(view==='log'){
-    from='changes o JOIN players p ON o.target=p.code';fields+=',o.id,o.at,o.delta,o.detail,o.actor';sort='o.at DESC'
+    fields="coalesce(p.code,'LUMA') AS code,coalesce(p.handle,'admin') AS handle,p.name,p.avatar";from='changes o LEFT JOIN players p ON o.target=p.code';fields+=',o.id,o.at,o.delta,o.detail,o.actor';sort='o.at DESC'
    }else{
     fields+=',o.id,o.created,o.updated,o.status,o.qty,o.price';from='orders o JOIN players p ON p.uid=o.uid';sort="(o.status='pending') DESC,o.created DESC"
     if(view==='sales')conditions.push("o.status IN ('active','approved')")

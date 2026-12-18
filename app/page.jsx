@@ -4,6 +4,7 @@ import {AudioLines,Check,ChevronLeft,ChevronRight,CloudMoon,Headphones,Layers3,L
 import {Profile,Face,Help} from './profile'
 import {stage,worlds,numberOf} from '../lib/levels'
 import {landscape,renderer} from '../lib/art'
+import {Access,call} from './access'
 import {Entrance} from './entrance'
 import {deviceGame,hosted} from '../lib/device'
 import {CHECKPOINT_SECONDS,stepProgress,nightDim,nightSound,timerOptions} from '../lib/comfort'
@@ -17,13 +18,20 @@ export default function Home({local=false}){
  const [inside,setInside]=useState(false),[night,setNightFlag]=useState(false)
  useEffect(()=>{
   try{setNightFlag(localStorage.getItem('luma-night')==='1')}catch{}
-  if(!local&&new URLSearchParams(location.search).get('player')==='1')setInside(true)
+  if(!local){
+   const mode=new URLSearchParams(location.search).get('player')
+   if(mode)setInside(mode==='signup'?'signup':'login')
+  }
  },[local])
  function setNight(v){setNightFlag(v);try{localStorage.setItem('luma-night',v?'1':'0')}catch{}}
- if(!inside)return <Entrance local={local} enter={()=>setInside(true)} night={night} setNight={setNight}/>
- return <Game key="game" local={local} night={night} setNight={setNight} leave={()=>setInside(false)}/>
+ function home(){setInside(false);if(!local&&location.search)window.history.replaceState({},'',location.pathname)}
+ function enter(mode){if(local)location.assign(hosted+'/?player='+(mode==='signup'?'signup':'1'));else setInside(mode)}
+ const guest=()=>setInside('guest')
+ if(!inside)return <Entrance local={local} enter={enter} guest={guest} night={night} setNight={setNight}/>
+ if(inside==='login'||inside==='signup')return <Access initial={inside} leave={home} play={()=>setInside('game')} guest={guest}/>
+ return <Game key={inside} local={inside==='guest'} night={night} setNight={setNight} leave={home} login={()=>enter('login')}/>
 }
-function Game({local,night,setNight,leave}){
+function Game({local,night,setNight,leave,login}){
  const [pace,setPace]=useState(1)
  const paceRef=useRef(1)
  function changePace(){let n=pace===1?1.5:pace===1.5?2:1;setPace(n);paceRef.current=n}
@@ -45,9 +53,10 @@ function Game({local,night,setNight,leave}){
  const st=stage(done||data.level),approved=data.orders.find(r=>r.status==='approved'),left=data.remaining+data.extra,open=!!panel
  function message(t){clearTimeout(msgTime.current);setToast(t);msgTime.current=setTimeout(()=>setToast(''),3300)}
  function show(p){
-  if(data.signin&&p)p='signin'
+
   if(p==='chapters'){setSeries(data.track);setChapter(Math.floor((numberOf(data.level)-1)/12))}
   if(p==='profile')setReturnPanel('')
+  if(p==='password'&&g.running){running(false);save('pause')}
   g.down=false;setPanel(p)
  }
  function request(op,fields={},silent=false){
@@ -59,7 +68,7 @@ function Game({local,night,setNight,leave}){
    }
    const res=await fetch('/api/game',{method:'POST',headers:{'Content-Type':'application/json','X-Luma':'1'},body:JSON.stringify({op,...fields}),keepalive:op==='sync'||op==='pause'})
    const r=await res.json()
-   if(r.signin){setData(d=>({...d,signin:true}));setPanel('signin');throw Error("Oturum açman gerekiyor.")}
+   if(r.signin){running(false);login();throw Error("Oturum açman gerekiyor.")}
    if(!res.ok)throw Error(r.error||'İşlem tamamlanamadı.')
    if(op==='availability')return r
    if(r.frozen&&g.running){running(false);message('Oyun erişimi durduruldu.')}
@@ -79,7 +88,7 @@ function Game({local,night,setNight,leave}){
   if(!r){setRetry(true);return}
   g.level=r.level;g.p=r.value/100000;g.sleep=r.sleep;setReady(true)
   if(!r.frozen&&g.p>=1&&r.active)finish()
-  else if(r.active&&r.running)save('pause')
+  else if(r.active&&r.running)await save('pause')
  }
  function save(op='sync'){
   return request(op,{level:g.level,sleep:g.sleep,value:Math.floor(g.p*100000)},op==='sync')
@@ -90,7 +99,7 @@ function Game({local,night,setNight,leave}){
   try{await run()}finally{busy.current=false;setWait(false)}
  }
  function toggle(){
-  if(data.signin)return show('signin')
+
   if(!ready){if(retry)load();return}
   if(data.frozen)return show('support')
   if(g.finishing||busy.current)return
@@ -174,7 +183,7 @@ function Game({local,night,setNight,leave}){
  useEffect(()=>{
   if(!ready)return
   let id=setInterval(async()=>{
-   if(document.hidden||busy.current||g.finishing)return
+   if(document.hidden||busy.current||g.finishing||panel==='password')return
    let r=await request('state',{},true)
    if(!r)return
    if((r.level!==g.level&&(!done||r.level!==done+1))&&!g.finishing){running(false);setDone(null);g.level=r.level;g.p=r.value/100000;message('İlerleme güncellendi.')}
@@ -190,6 +199,12 @@ function Game({local,night,setNight,leave}){
  function returnHome(){
   if(g.running){running(false);save('pause')}
   leave()
+ }
+ function logout(){
+  action(async()=>{
+   if(g.running){running(false);await save('pause')}
+   try{await call('logout');leave()}catch(e){message(e.message)}
+  })
  }
  function register(fields){action(async()=>{if(await request('register',fields)){show(returnPanel);message('Oyuncu profili kaydedildi.')}})}
  function switchSeries(track){
@@ -211,7 +226,7 @@ function Game({local,night,setNight,leave}){
    {o.status==='pending'&&<button className="link" onClick={()=>order('cancel',o.id)}>Talebi iptal et</button>}
   </section>
  }
- let titles={profile:data.handle?'Oyuncu profili':'Oyuncu kaydı',support:'Destek ve mesajlar',sound:'Sesler',sleep:'Uyku modu',chapters:'Bölümler',store:'Mağaza',buy:'Paket talebi',admin:'Yönetim paneli',pin:'Yönetici girişi',signin:'Oyuna giriş'}
+ let titles={profile:local?'Misafir profili':'Oyuncu profili',support:'Destek ve mesajlar',sound:'Sesler',sleep:'Uyku modu',chapters:'Bölümler',store:'Mağaza',buy:'Paket talebi',admin:'Yönetim paneli',pin:'Yönetici girişi',password:'Hesap güvenliği'}
  const locked=!left&&!data.active
  const slider=(key,label,icon)=><label className="slider"><span className="row"><span>{icon}{label}</span><small>%{prefs[key]}</small></span><input type="range" min="0" max={key==='dim'?65:100} value={prefs[key]} onChange={e=>setPrefs({...prefs,[key]:+e.target.value})}/></label>
  return <main>
@@ -235,8 +250,8 @@ function Game({local,night,setNight,leave}){
  {open&&<div className="back" onClick={e=>{if(e.target===e.currentTarget)show('')}}>
  <article key={panel} role="dialog" aria-modal="true" aria-label={titles[panel]}>
  <div className="row top"><h2>{titles[panel]}</h2><button className="close" aria-label="Kapat" onClick={()=>show('')}><X size={21}/></button></div>
- {panel==='signin'?<><p>İlerlemeni kaydetmek ve günlük haklarını kullanmak için giriş yap.</p><a className="cta" target="_top" href="/signin-with-chatgpt?return_to=%2F">ChatGPT ile giriş yap</a></>:null}
- {panel==='profile'&&<Profile local={local} leave={returnHome} hasReply={lastAnswer>lastRead} data={data} request={request} save={register} show={show} wait={wait} message={message}/>}
+ {panel==='password'&&<Access profile={data.handle} play={()=>show('profile')}/>}
+ {panel==='profile'&&<Profile logout={logout} local={local} leave={returnHome} hasReply={lastAnswer>lastRead} data={data} request={request} save={register} show={show} wait={wait} message={message}/>}
  {panel==='support'&&<Help data={data} send={help} wait={wait}/>}
  {panel==='sound'&&<>{slider('vol','Genel ses',<Volume2/>)}{slider('air','Gece ambiyansı',<CloudMoon/>)}{slider('room','Yankı',<AudioLines/>)}{slider('bright','Ses parlaklığı',<Sparkles/>)}<button className="row wide alt" onClick={()=>setPrefs({...prefs,spatial:!prefs.spatial})}><Headphones/>3D ses <strong>{prefs.spatial?'Açık':'Kapalı'}</strong></button>{night&&<small>Gece modunda genel ses en fazla %24 olur.</small>}<p>Kulaklıkla dinlediğinde her ses hareket ettiği yönden gelir. Ses, oyunla birlikte başlar.</p><button className="cta" onClick={()=>show('')}>Tamam</button></>}
  {panel==='sleep'&&<><p>Zaman dolduğunda oyun durur ve ses yavaşça kapanır.</p><div className="choices">{[0,1,5,10,20,30].map(m=><button key={m} className="alt" onClick={()=>timer(m)}>{m?m+' dk':'Kapat'}</button>)}</div><form className="customClock" onSubmit={e=>{e.preventDefault();let n=Number(new FormData(e.currentTarget).get('minutes'));if(timerOptions.includes(n))timer(n)}}><input required type="number" name="minutes" min="1" max="60" aria-label="Dakika" defaultValue="15" inputMode="numeric"/><span>dk</span><button className="alt">Süreyi başlat</button></form>
@@ -246,7 +261,7 @@ function Game({local,night,setNight,leave}){
  {series!==data.track?<><p>{data.active?'Bu seriye geçmek için açık bölümü tamamla.':'İki serideki ilerlemen ayrı kaydedilir. Hakların ortaktır.'}</p><button disabled={data.active||wait} className="cta" onClick={()=>switchSeries(series)}>{series?'Gece Atlası’na geç':'Klasiğe dön'}</button></>:<p>{series?'25 yeni sahne · '+(data.night-1)+' tamamlandı':'24 sahne · 15 tema · '+(data.main-1)+' tamamlandı'}</p>}
  <div className="row pageNav"><button className="close" disabled={!chapter} aria-label="Önceki" onClick={()=>setChapter(chapter-1)}><ChevronLeft/></button><strong>{series?'Gece Atlası':worlds[Math.floor(chapter/2)%15]}</strong><button disabled={chapter>=Math.floor(((series?Math.ceil(data.night/25)*25:Math.ceil(data.main/360)*360)-1)/12)} className="close" aria-label="Sonraki" onClick={()=>setChapter(chapter+1)}><ChevronRight/></button></div>
  {Array.from({length:12},(_,i)=>chapter*12+i+1).filter(l=>!series||l<=Math.ceil(data.night/25)*25).map(l=>{let s=stage((series?1000000:0)+l),current=series?data.night:data.main;return <button className={'level '+(current===l?'current':'')} key={l} disabled={l!==current||series!==data.track} onClick={()=>{show('');if(!g.running)toggle()}}><b>{pad(l)}</b><span>{s.name}<small>{s.desc}</small></span>{l===current?<Play/>:l<current?<Check/>:<LockKeyhole/>}</button>})}</>}
- {panel==='store'&&local&&<><strong className="gold">Günlük hakkın {data.remaining}/5</strong><p>Cihaz sürümünde haklar her gün Türkiye saatiyle 00.00’da yenilenir. Mağaza ve yönetici onayı çevrimiçi sürümde çalışır.</p><a className="cta" href={hosted+'/?player=1'}>Çevrimiçi oyunu aç</a><p>Bu cihazdaki ilerleme ayrı kaydedilir. Çevrimiçi sürüm için hesap erişimi gerekir.</p></>}
+ {panel==='store'&&local&&<><strong className="gold">Günlük hakkın {data.remaining}/5</strong><p>Cihaz sürümünde haklar her gün Türkiye saatiyle 00.00’da yenilenir. Mağaza ve yönetici onayı çevrimiçi sürümde çalışır.</p><a className="cta" href={hosted+'/?player=1'}>Giriş yap veya kayıt ol</a><p>Bu cihazdaki ilerleme ayrı kaydedilir. Çevrimiçi oyuna Luma kullanıcı adın ve şifrenle gir.</p></>}
  {panel==='store'&&!local&&<><div className="row gold"><Ticket/> Günlük {data.remaining}/5 <span>Ek hak {data.extra}</span></div>
  <p>Günlük haklar Türkiye saatiyle 00.00’da yenilenir. Önce ücretsiz hakların kullanılır. Ek hakların sonraki güne kalır.</p>
  {data.orders.filter(o=>o.status==='approved').map(o=>orderCard(o))}

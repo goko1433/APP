@@ -8,11 +8,13 @@ const tabs={orders:['Talepler',Inbox],players:['Oyuncular',UsersRound],sales:['S
 const filters={orders:statusText,players:{online:'Çevrimiçi',registered:'Kayıtlı',frozen:'Kısıtlı'},sales:{approved:'Etkinleştirme bekliyor',active:'Etkinleştirildi'},support:{open:'Açık',closed:'Kapalı'}}
 const fmt=x=>new Date(x).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',year:'numeric',timeZone:'Europe/Istanbul'})
 const price=x=>x.toLocaleString('tr-TR')+' ₺'
-const actions={approve:'Ödemeyi doğruladım, onayla',reject:'Talebi reddet',reopen:'Talebi yeniden aç',revoke:'Onayı geri al',credit:'Hakları güncelle',freeze:'Oyun erişimini durdur',unfreeze:'Erişimi aç',resetname:'Adı sıfırla',reply:'Yanıtı kaydet'}
+const actions={approve:'Ödemeyi doğruladım, onayla',reject:'Talebi reddet',reopen:'Talebi yeniden aç',revoke:'Onayı geri al',credit:'Hakları güncelle',freeze:'Oyun erişimini durdur',unfreeze:'Erişimi aç',resetname:'Görünen adı sıfırla',reply:'Yanıtı kaydet'}
 const Brand=()=><a href="/" className="brand"><MoonStar/>Luma</a>
 function account(o){return o.handle?'@'+o.handle:o.name||'Misafir'}
 export default function Console(){
  const [report,setReport]=useState(null),[view,setView]=useState('orders'),[search,setSearch]=useState(''),[filter,setFilter]=useState(''),[page,setPage]=useState(0),[modal,setModal]=useState(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[signed,setSigned]=useState(false),[checking,setChecking]=useState(true)
+ const [paired,setPaired]=useState(false)
+ useEffect(()=>{if(!signed)api('paired').then(r=>setPaired(!!r?.paired))},[signed])
  const sky=useRef(),seq=useRef(0),guard=useRef(false),toast=useRef(),initial=useRef(true)
  function notify(t){setNotice(t);clearTimeout(toast.current);toast.current=setTimeout(()=>setNotice(''),4200)}
  function exit(){seq.current++;setSigned(false);setReport(null);setModal(null);setSearch('');setFilter('');setPage(0);setView('orders')}
@@ -56,11 +58,12 @@ export default function Console(){
  const m=modal?.o,op=modal?.op
  const active=report&&view===report.view&&report.filter===filter&&report.search===search&&page===report.page
  const flash=notice&&<aside role="status">{notice}</aside>
- if(!signed||!report)return <main className="gate"><canvas className="sky" ref={sky}/><Brand/><form className="gatebox" onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);e.currentTarget.reset();submit('login',{username:String(form.get('username')).trim(),pin:form.get('pin')})}}>
+ if(!signed||!report)return <main className="gate"><canvas className="sky" ref={sky}/><Brand/><form className="gatebox" onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);e.currentTarget.reset();submit('login',{username:String(form.get('username')).trim(),pin:form.get('pin'),device:String(form.get('device')||'').trim(),trust:form.has('trust')})}}>
  <ShieldCheck size={38}/><h1>Admin girişi</h1>
  <p>Bu alan oyun yöneticisine ayrılmıştır.</p>
  <label>Kullanıcı adı<input required name="username" type="text" placeholder="Kullanıcı adı" autoCapitalize="none" autoComplete="username" spellCheck="false" maxLength="40"/></label>
  <label>Yönetici şifresi<input type="password" inputMode="numeric" autoComplete="current-password" name="pin" placeholder="••••" required maxLength={4} minLength={4}/></label>
+ {!paired&&<><label>Cihaz anahtarı<input type="password" required autoComplete="off" name="device" placeholder="Özel anahtarını yapıştır" maxLength={100}/></label><label className="remember"><input type="checkbox" name="trust"/> Bu cihaza 90 gün güven</label></>}
  <button className="cta" disabled={busy||checking}><LockKeyhole size={18}/> {checking?'Kontrol ediliyor…':'Panele gir'}</button>
  <a className="link" href="/">Giriş seçeneklerine dön</a></form>{flash}</main>
  const {players:p,sales:s,shop}=report
@@ -100,7 +103,7 @@ export default function Console(){
  {[['orders','Siparişleri'],['support','Destek talepleri'],['log','İşlem geçmişi']].map(([k,l])=><button className="link" key={k} onClick={()=>{setModal(null);choose(k,'',m.code)}}>{l}</button>)}</>:<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);submit(op,{id:m.id,key:modal.key,code:m.code,delta:+f.get('delta'),reason:f.get('reason'),answer:f.get('answer'),closed:f.has('closed')})}}>
  {op==='credit'&&<><label>Ek hak değişimi · Bakiye {m.extra}<input name="delta" type="number" min={-Math.min(1000,m.extra)} max="1000" required placeholder="Örnek +5 veya -2"/></label><label>Oyuncuya gösterilecek açıklama<input name="reason" maxLength="120" required/></label></>}
  {op==='reply'&&<><p>{m.question}</p><textarea name="answer" required defaultValue={m.answer} maxLength="600" placeholder="Yanıtın"/><label><input type="checkbox" name="closed" defaultChecked/> Talebi kapat</label></>}
- {op==='resetname'&&<p>Kullanıcı adı ve görünen ad kaldırılır. İlerleme ve haklar korunur.</p>}
+ {op==='resetname'&&<p>Görünen ad, oyuncunun giriş adına döner. Giriş adı, ilerleme ve haklar korunur.</p>}
  {op==='freeze'&&<p>Oyuncu yeni bölüm başlatamaz, destek mesajı gönderebilir.</p>}
  {op==='revoke'&&<p>Paket yeniden onay bekleyecek. Etkinleştirilmiş paketler değiştirilemez.</p>}
  <button disabled={busy} className="cta">{actions[op]}</button><button type="button" className="link" onClick={()=>setModal(null)}>Vazgeç</button></form>}
