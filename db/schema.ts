@@ -6,6 +6,7 @@ export const players=table("players",{
  stamp:i().notNull().default(0),running:i().notNull().default(0),sleep:i().notNull().default(0),
  handle:t().unique(),avatar:i().notNull().default(0),seen:i().notNull().default(0),
  joined:i().notNull().default(0),frozen:i().notNull().default(0),
+ dream:i().notNull().default(1),collected:i().notNull().default(0),visits:i().notNull().default(0),
  track:i().notNull().default(0),night:i().notNull().default(1),
  failures:i().notNull().default(0),blocked:i().notNull().default(0),
  salt:t(),digest:t(),rescue:t(),revision:i().notNull().default(0),

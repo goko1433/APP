@@ -5,8 +5,8 @@ const mock={batch:async a=>Promise.all(a.map(b=>b.allbatch())),prepare:s=>({bind
 const env={DB:mock,LUMA_PIN:crypto.randomUUID(),LUMA_PEPPER:crypto.randomUUID(),LUMA_DEVICE:crypto.randomUUID()}
 const jars={},cookieOf=id=>Object.entries(jars[id]||{}).map(([k,v])=>k+'='+v).join('; ');let current
 function compile(src,req){const ex={};new Function('require','exports',ts.transpile(fs.readFileSync(src,'utf8'),{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}))(req,ex);return ex}
-const {stage}=compile('lib/levels.js'),ids=compile('lib/identity.js'),auth=compile('app/api/game/account.ts',()=>({env,...ids,getChatGPTUser:()=>current==='old'?{userId:'old'}:null})),admin=compile('app/api/game/console.ts',()=>({env,...auth}))
-const {POST}=compile('app/api/game/route.ts',()=>({env,...auth,stage,...admin,...ids}))
+const {stage,levelKey,nextDream}=compile('lib/levels.js'),ids=compile('lib/identity.js'),auth=compile('app/api/game/account.ts',()=>({env,...ids,getChatGPTUser:()=>current==='old'?{userId:'old'}:null})),admin=compile('app/api/game/console.ts',()=>({env,...auth}))
+const {POST}=compile('app/api/game/route.ts',()=>({env,...auth,stage,levelKey,nextDream,...admin,...ids}))
 async function run(uid,op,fields={},code=200){
  current=uid
  let r=await POST(new Request('https://example.invalid/',{method:'POST',headers:{cookie:cookieOf(uid),'x-luma':'1','content-type':'application/json'},body:JSON.stringify({op,...fields})}));let body=await r.json();assert.equal(r.status,code,op+' '+body.error);for(const row of r.headers.getSetCookie()){assert(row.includes('HttpOnly'));const [k,v]=row.split(';')[0].split('=');(jars[uid]??={})[k]=v}return body
@@ -65,6 +65,13 @@ assert.equal((await run(buyer,'state')).prices[5],20)
 for(let v of ['players','sales','orders','support','log']){
  const r=await ctl('admin',{view:v,search:'örnek_35',filter:v==='players'?'online':''});assert(r.items.length);console.log(v,r.total)
 }
+await run(owner,'track',{track:2,dream:9},400)
+assert.equal((await run(owner,'track',{track:2,dream:8})).level,2000008)
+await run(owner,'start',{level:2000008})
+await run(owner,'track',{track:2,dream:1},400)
+const earned=await run(owner,'finish',{level:2000008,value:100000})
+assert.equal(earned.collected,128);assert.equal(earned.visits,1);assert.equal(earned.level,2000001);assert.equal(earned.remaining,4)
+assert.equal((await run(owner,'track',{track:0})).main,1)
 await ctl('resetname',{code});assert.equal((await run(buyer,'state')).handle,handle)
 assert.equal((await run(buyer,'state')).streak,1)
 await ctl('logout');await ctl('admin',{},401)
@@ -93,13 +100,16 @@ await run('other','login',{handle:'limit',password},429)
 console.log('Sessions, isolation, migration, recovery, devices and throttle OK')
 console.log('API checks passed')
 let ctx=new Proxy({},{get:(o,k)=>k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{}})
-global.Path2D=class {moveTo(){} lineTo(){} closePath(){} roundRect(){} ellipse(){}}
+global.Path2D=class {moveTo(){} lineTo(){} closePath(){} roundRect(){} rect(){} ellipse(){}}
 global.devicePixelRatio=1
-const render=compile('lib/art.js').renderer({clientWidth:420,getContext:()=>ctx},()=>{})
+const render=compile('lib/art.js',()=>compile('lib/studio.js')).renderer({clientWidth:420,getContext:()=>ctx},()=>{})
 const kinds=new Set()
 for(let i=1;i<=385;i++){const s=stage(i>360?1000000+i-360:i);kinds.add(s.kind+s.v);for(let p of [0,.038,.45,.91,1])render(s,p,11+p,0,[{x:56,y:-10,life:.28}])}
 assert.equal(kinds.size,385)
-console.log('1925 renderer tests OK')
+for(let i=1;i<=8;i++)for(let j=0;j<=20;j++){
+ const p=j/20;render(stage(2000000+i),p,j*.4,.25,[{x:55,y:30,life:.48}],{x:122*Math.sin(j),y:124*Math.cos(j),down:j%3!==0,pulse:.4})
+}
+console.log('1925 classic & atlas, 168 dream renderer tests OK')
 const param=()=>({value:1,setTargetAtTime(n){assert(Number.isFinite(n))},exponentialRampToValueAtTime(n){assert(n>0)},linearRampToValueAtTime(){},setValueAtTime(){}})
 const node=()=>({connect:n=>n,start(){},stop(){},setPosition(){},disconnect(){},gain:param(),Q:param(),frequency:param(),positionX:param(),positionZ:param(),ratio:param(),threshold:param(),delayTime:param(),attack:param(),release:param()})
 let audioctx
@@ -109,12 +119,14 @@ global.window={AudioContext:class{
  createBuffer(n,len){return {getChannelData:()=>new Float32Array(len)}}
 }}
 for(const type of ['Panner','Gain','Convolver','Delay','BiquadFilter','DynamicsCompressor','BufferSource','Oscillator'])window.AudioContext.prototype['create'+type]=node
-const engine=compile('lib/audio.js').soundscape()
+const comfort=compile('lib/comfort.js'),score=compile('lib/score.js',()=>comfort)
+const engine=compile('lib/audio.js',()=>({...comfort,...score})).soundscape()
 engine.init();engine.run(true)
-for(let i=1;i<=49;i++){
- const s=stage(i>24?1000000+i-24:i)
+for(let i=1;i<=57;i++){
+ const s=stage(i>49?2000000+i-49:i>24?1000000+i-24:i)
  for(let p of [0,.21,.9,1]){audioctx.currentTime++;engine.update(s,p,p*32,1);engine.contact(.3,.6)}
 }
+for(let j=0;j<200;j++){audioctx.currentTime+=.085;const t=engine.update(stage(2000002),j/200,j*.085,.7,17-j*.085,{x:50,down:true});assert(t>=0&&t<=1);engine.pluck(.3)}
 engine.finish();engine.destroy()
-console.log('49 audio profiles OK')
+console.log('57 audio profiles & timed score OK')
 })().catch(e=>{console.error(e);process.exitCode=1})

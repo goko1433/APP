@@ -2,7 +2,7 @@ import {env} from 'cloudflare:workers'
 import {account} from './account'
 import {adminRequest} from './console'
 import {normalizeHandle,handleError} from '../../../lib/identity'
-import {stage} from '../../../lib/levels'
+import {stage,levelKey,nextDream} from '../../../lib/levels'
 export const dynamic='force-dynamic'
 const reply=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'private,no-store'}})
 const fail=(error:string,status=400)=>reply({error},status)
@@ -31,8 +31,8 @@ export async function POST(req:Request){
  const admin=false
  const prices:any={5:shop.a,10:shop.b,25:shop.c}
  if(now-p.seen>=12000)await q('UPDATE players SET seen=? WHERE uid=?',now,uid).run()
- const current=p.track?1000000+p.night:p.level
- const field=p.track?'night':'level',expected=p.track?p.night:p.level
+ const current=levelKey(p)
+ const field=p.track===2?'dream':p.track?'night':'level',expected=p[field]
  if(p.frozen&&!['state','support','cancel','register'].includes(op))return fail('Oyun erişimi durduruldu. Profilinden destek isteyebilirsin.',403)
  if(op==='register'||op==='availability'){
   const h=normalizeHandle(body.handle),error=handleError(h)
@@ -53,7 +53,11 @@ export async function POST(req:Request){
   if(!r.meta.changes)return fail('En fazla 5 açık talep olabilir. İki talep arasında 15 saniye bekle.')
  }else if(op==='track'){
   if(p.active)return fail('Seri değiştirmek için mevcut bölümü tamamla.')
-  await q('UPDATE players SET track=? WHERE uid=? AND active=0',body.track===1?1:0,uid).run()
+  if(![0,1,2].includes(body.track))return fail('Seri seç.')
+  const choice=body.dream??p.dream
+  if(!Number.isInteger(choice)||choice<1||choice>8)return fail('Geçersiz sahne.')
+  const selected=await q('UPDATE players SET track=?,dream=? WHERE uid=? AND active=0',body.track,body.track===2?choice:p.dream,uid).run()
+  if(!selected.meta.changes)return fail('Bölüm zaten başladı.',409)
  }else if(op==='buy'){
   const {qty}=body
   if(!p.handle||![5,10,25].includes(qty)||prices[qty]!==body.price)return fail('Profilini veya paket fiyatını yenile.')
@@ -70,7 +74,8 @@ export async function POST(req:Request){
   const value=Math.min(100000,Math.max(0,Math.floor(Number(body.value)||0)))
   if(op==='finish'&&value===100000){
    const streak=p.lastPlay===day?p.streak:p.lastPlay===new Date(now+10800000-86400000).toISOString().slice(0,10)?p.streak+1:1
-   await q("UPDATE players SET active=0,running=0,progress=0,"+field+"="+field+"+1,stamp=?,sleep=0,lastPlay=?,streak=?,best=max(best,?) WHERE uid=? AND active=1 AND track=? AND "+field+"=?",now,day,streak,streak,uid,p.track,expected).run()
+   const step=p.track===2?'dream='+nextDream(p.dream)+',visits=visits+1,collected=collected | '+(1<<(p.dream-1)):field+'='+field+'+1'
+   await q("UPDATE players SET active=0,running=0,progress=0,"+step+",stamp=?,sleep=0,lastPlay=?,streak=?,best=max(best,?) WHERE uid=? AND active=1 AND track=? AND "+field+"=?",now,day,streak,streak,uid,p.track,expected).run()
   }else{
    if(op==='sync'&&!p.running)return fail("Oyun duraklatıldı.")
    await q("UPDATE players SET progress=max(progress,?),stamp=?,running=?,sleep=? WHERE uid=? AND active=1 AND track=? AND "+field+"=? AND stamp=?",
@@ -81,9 +86,9 @@ export async function POST(req:Request){
  const orders=(await q("SELECT id,status,qty,price,created,updated FROM orders WHERE uid=? ORDER BY (status='approved') DESC, (status='pending') DESC,created DESC LIMIT 60",uid).all()).results
  const support=(await q('SELECT id,question,answer,closed,created,updated FROM support WHERE uid=? ORDER BY closed,updated DESC LIMIT 40',uid).all()).results
  const updates=(await q('SELECT at,delta,detail FROM changes WHERE target=? AND delta<>0 ORDER BY at DESC LIMIT 8',p.code).all()).results
- const key=p.track?1000000+p.night:p.level
+ const key=levelKey(p)
  const until=p.sleep?Math.min(p.sleep,now):now
  const value=Math.min(100000,p.progress+(p.running?Math.max(0,until-p.stamp)*100000/stage(key).duration:0))
- return reply({played:p.lastPlay===day,streak:p.lastPlay&&p.lastPlay>=new Date(now+10800000-86400000).toISOString().slice(0,10)?p.streak:0,best:p.best,level:key,main:p.level,night:p.night,track:p.track,avatar:p.avatar,handle:p.handle,frozen:!!p.frozen,support,updates,active:!!p.active,running:!!p.running&&(!p.sleep||p.sleep>now),sleep:p.sleep>now?p.sleep:0,value,remaining:5-p.used,extra:p.extra,code:p.code,name:p.name,orders,admin,prices,info:shop.info})
+ return reply({played:p.lastPlay===day,streak:p.lastPlay&&p.lastPlay>=new Date(now+10800000-86400000).toISOString().slice(0,10)?p.streak:0,best:p.best,level:key,dream:p.dream,visits:p.visits,collected:p.collected,main:p.level,night:p.night,track:p.track,avatar:p.avatar,handle:p.handle,frozen:!!p.frozen,support,updates,active:!!p.active,running:!!p.running&&(!p.sleep||p.sleep>now),sleep:p.sleep>now?p.sleep:0,value,remaining:5-p.used,extra:p.extra,code:p.code,name:p.name,orders,admin,prices,info:shop.info})
 }
 function validSleep(x:number,n:number){return Number.isSafeInteger(x)&&x>n&&x<=n+7200000?x:0}

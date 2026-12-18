@@ -1,29 +1,33 @@
 {
-  "seed": "0xdab001",
-  "players": 100000,
-  "totals": {
-    "night": 72003,
-    "hold": 16548,
-    "short": 49868,
-    "interrupt": 21735,
-    "sleep": 44544,
-    "sensitive": 66817,
-    "atlas": 28122
+  "seed": 3918238,
+  "total": 100000,
+  "days": 7,
+  "wishes": {
+    "choose": 56902,
+    "music": 55930,
+    "night": 68003,
+    "lowMotion": 21128,
+    "short": 50195,
+    "gesture": 39881
   },
-  "baseline": {
-    "shortSession": 35578,
-    "holdLag": 2767,
-    "lateSound": 41361,
-    "saveGap": 14968,
-    "bright": 59926,
-    "unavailableTimer": 24358
+  "before": {
+    "starts": 2443718,
+    "overBudget": 223784,
+    "similar": 535073,
+    "firstSimilar": 97274,
+    "distinct": 1475733,
+    "completed": 2435614,
+    "daysWithFive": 225979,
+    "frameLate": 27668
   },
   "after": {
-    "shortSession": 17092,
-    "holdLag": 0,
-    "lateSound": 17859,
-    "saveGap": 6672,
-    "bright": 32892,
-    "unavailableTimer": 0
+    "starts": 2552689,
+    "overBudget": 111029,
+    "similar": 424985,
+    "firstSimilar": 96953,
+    "distinct": 1754198,
+    "completed": 2548369,
+    "daysWithFive": 248458,
+    "frameLate": 3344
   }
 }

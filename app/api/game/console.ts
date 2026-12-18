@@ -65,7 +65,7 @@ export async function adminRequest(req:Request,body:any,q:Query,shop:any,balance
    const conditions:string[]=[],args:any[]=[]
    let fields="p.code,p.handle,p.name,p.avatar",from="players p",sort='p.seen DESC,p.code'
    if(view==='players'){
-    fields+=",p.active,p.running,p.sleep,p.seen,p.joined,p.frozen,p.level,p.track,p.night,p.spent,p.day,p.used,"+balance.replaceAll('players.','p.')+" AS extra,(SELECT count(*) FROM orders WHERE uid=p.uid AND status IN ('active','approved')) AS purchases"
+    fields+=",p.active,p.running,p.sleep,p.seen,p.joined,p.frozen,p.level,p.track,p.night,p.dream,p.visits,p.spent,p.day,p.used,"+balance.replaceAll('players.','p.')+" AS extra,(SELECT count(*) FROM orders WHERE uid=p.uid AND status IN ('active','approved')) AS purchases"
     if(filter==='online'){conditions.push('p.seen>=?');args.push(cut)}
     if(filter==='frozen')conditions.push('p.frozen=1')
     if(filter==='registered')conditions.push('p.handle IS NOT NULL')

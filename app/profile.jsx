@@ -26,7 +26,7 @@ export function Profile({local,logout,leave,hasReply,data,request,save,show,wait
  {!free&&<button type="button" className="link" onClick={()=>setHandle(suggest)}>@{suggest} adını dene</button>}
  <button className="cta" disabled={!free||wait||!!error}>{local?'Bu cihazda kaydet':'Değişiklikleri kaydet'}</button>
  </form>
- <p>{data.main-1} klasik · {data.night-1} atlas bölümü tamamlandı</p>
+ <p>{data.main-1} klasik · {data.night-1} atlas · {data.visits||0} düş tamamlandı</p>
  <div className="diary"><strong className="gold">{data.streak||0} günlük seri · Rekor {data.best||0}</strong><small>{data.played?'Bugünkü bölümü tamamladın. Yarın devam et.':'Bugün bir bölüm tamamlayarak serini sürdür.'}</small></div>
  <small>Her seride tamamladığın 5 bölüm, o serinin hızını %3 artırır. Üst sınır %45.</small>
  {local?<><p>Bu profil yalnızca bu tarayıcıda saklanır. Çevrimiçi hesapların ilerlemesi ayrıdır.</p><a href={hosted+'/?player=1'} className="wide alt">Giriş yap veya kayıt ol</a></>:<button className="wide alt" onClick={()=>show('support')}><Headphones size={20}/> {hasReply?'Yeni destek yanıtı':'Destek ve mesajlar'}</button>}

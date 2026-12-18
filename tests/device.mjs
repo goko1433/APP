@@ -32,3 +32,18 @@ now+=2*86400000
 assert.equal(run('state').streak,0)
 assert.equal(run('state').best,2)
 console.log('Günlük seri ve rekor doğrulandı.')
+assert.throws(()=>run('track',{track:2,dream:12}))
+for(let i=1;i<=8;i++){
+ if(i===6)now+=86400000
+ const {level,remaining}=run('track',{track:2,dream:i})
+ assert.equal(level,2000000+i)
+ assert.equal(run('start',{level}).remaining,remaining-1)
+ assert.throws(()=>run('track',{track:0}))
+ const restored=run('state')
+ assert.equal(restored.level,level)
+ const end=run('finish',{level,value:100000})
+ assert.equal(end.visits,i);assert.equal(end.collected,2**i-1)
+ assert.equal(end.level,2000001+i%8)
+}
+assert.equal(run('track',{track:0}).main,5)
+console.log('Düşler, günlük haklar ve koleksiyon doğrulandı.')

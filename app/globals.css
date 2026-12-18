@@ -131,3 +131,38 @@ label.remember input[type=checkbox]{width:19px;height:19px;margin:0;accent-color
 .diary{padding:15px 16px;border-radius:16px;border:1px solid #ffdfaf30;background:linear-gradient(120deg,#ffce9b15,#b692fa0a)}
 .diary small{margin-top:5px}
 @media(max-height:600px) and (orientation:landscape){.entrance .paths{gap:2px;margin-bottom:8px}.entrance .welcome{margin-top:8px}.entrance .welcome h1{font-size:37px}}
+.sky{transition:filter 1.2s}
+.entrance .welcome{margin-top:clamp(12px,4dvh,68px)}
+.entrance .paths{gap:clamp(4px,1.1dvh,11px);margin-bottom:clamp(6px,2.6dvh,42px)}
+.previewPick,.albumHead,.albumHead button{display:flex;align-items:center;justify-content:space-between}
+.previewPick{width:min(275px,82vw);margin:0 auto 7px;gap:8px}
+.previewPick button{width:43px;height:43px;border-radius:50%;border:1px solid #f2e9ff38;color:#ffedcf;background:#10163847}
+.previewPick span{font:22px Georgia,serif;color:#fff1dc}
+.previewPick small{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:9px}
+.previewPick i{width:4px;height:4px;background:#e1d8ff70;border-radius:5px}
+.previewPick .on{width:13px;background:var(--gold)}
+.scene canvas{animation:reveal .6s ease both}
+@keyframes reveal{from{opacity:.1;transform:translateY(6px)}to{opacity:1;transform:none}}
+.quicktools{gap:clamp(8px,4vw,20px)}
+.quicktools .dreams{color:#ffdfaf;border-radius:40px;background:#ffe1ae12;padding:0 12px;border:1px solid #ffe6bc4a}
+.quicktools .pace{min-width:unset}
+.albumHead{margin:10px 0 14px}
+.albumHead b{color:var(--gold);font-weight:550}
+.albumHead button{padding:10px 13px;gap:8px;background:#dbc8ff13;border:1px solid var(--border);border-radius:14px;font-size:14px}
+.album{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:18px}
+.album section{position:relative;border-radius:19px;overflow:hidden;background:radial-gradient(ellipse at 50% 36%,hsl(var(--tone) 62% 45% / .32),transparent 72%),#11152d;border:1px solid #e1d6ff20}
+.album section.selected{border-color:#ffe4aa}
+.album .mini{display:flex;flex-direction:column;width:100%;padding:13px 0 10px}
+.album .mini canvas{width:80%;aspect-ratio:1;display:block}
+.album b{font:18px Georgia,serif;color:#fff0dc}
+.album .mini small{font-size:12px;margin-top:3px}
+.heart,.album section>span{position:absolute;top:0;right:0;width:40px;height:40px;color:#e6daffe8;display:grid;place-items:center}
+.heart[aria-pressed=true]{color:#ffb1ae}
+.album section>span{color:#abf1d3;left:0}
+.mixPresets{display:flex;gap:7px;margin:16px 0}
+.mixPresets button{border-radius:15px;flex:1;background:#baa7ea15;min-height:42px;font-size:14px;border:1px solid var(--border)}
+.mixPresets button[aria-pressed=true]{background:#f6d7ae1f;color:var(--gold);border-color:#f2ce9c7a}
+@media(max-height:640px){.entrance .welcome h1{font-size:39px}.previewPick{margin:0 auto}.paths .enter,.paths .manager{min-height:42px}.entrance .welcome{margin-top:9px}.entryOptions button,.paths .nightSwitch{min-height:35px}}
+@media(max-height:520px) and (min-aspect-ratio:13/10){.entrance{gap:0}.entrance .paths{gap:3px}.entrance .welcome h1{font-size:31px}.previewPick span{font-size:17px}.previewPick small{margin-top:3px}.entrance .welcome{margin:0 0 5px}.access{padding-left:16px}}
+@media(max-width:365px){.quicktools button{font-size:12px}.quicktools{gap:10px}.hint{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.scene canvas,article{animation:none}*{transition:none!important}}

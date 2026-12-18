@@ -2,7 +2,7 @@
 
 ## Luma · Gece ASMR
 
-Kum saatinden gök fenerlerine uzanan 385 bölümlük bir gece oyunu. Kayıt olun, Luma hesabınızla giriş yapın veya Misafir oyna seçeneğine dokunun. Akışı hızlandırmak için sahneye dokunun veya basılı tutun. İki seri günlük 5 hakkı paylaşır. Haklar Türkiye saatiyle 00.00’da yenilenir.
+Kum saatinden gök fenerlerine uzanan 393 bölümlük bir gece oyunu. Kayıt olun, Luma hesabınızla giriş yapın veya Misafir oyna seçeneğine dokunun. Akışı hızlandırmak için sahneye dokunun veya basılı tutun. Üç seri günlük 5 hakkı paylaşır. Haklar Türkiye saatiyle 00.00’da yenilenir.
 
 **Cihaz sürümü** — [Tek dosyalık oyunu indir](https://raw.githubusercontent.com/goko1433/APP/main/index.html). Dosyayı kaydedip JavaScript ve yerel depolama destekleyen bir tarayıcıda açın. Kurulum gerekmez. Tarayıcı verileri silinirse yerel ilerleme de silinir.
 
@@ -14,10 +14,12 @@ Misafir oyunu aynı tarayıcıda kaldığınız yerden açılır. Tarayıcı de�
 
 ### Oynanış
 
-- 360 klasik bölüm, 25 Gece Atlası bölümü ve 49 farklı ses profili.
-- Ön planda 1×, 1,5× veya 2× hız. Bölüm tamamlanınca oyun kendiliğinden durur.
+**Düşler** galerisinde kalp ile favorilerini bu tarayıcıda saklayabilir veya **Bana seç** ile henüz tamamlamadığın bir sahneye geçebilirsin. Bir bölüm açıksa önce onu tamamla. Sahne seçimi ücretsizdir. **Ses** menüsünde müzik, ambiyans ve malzeme sesleri ayrı ayrı ayarlanır. **Uyku** menüsü hareketi azaltmayı ve süre hedeflerini içerir.
+
+- 360 klasik bölüm, 25 Gece Atlası bölümü ve 8 serbest seçilebilir düş. Klasik seride 24 temel sahnenin 15 teması var. Oyunda toplam 57 ses profili ve 8 müzik teması bulunuyor.
+- Ön planda 1× ile 3× arasında hız. Bölüm tamamlanınca oyun kendiliğinden durur.
 - Gece modu, bağımsız ses ayarları ve 1–60 dakikalık uyku zamanlayıcısı.
-- [100.000 sanal oturumun sonuçları ve varsayımları](simulation/README.md).
+- [100.000 sanal oyuncunun sonuçları ve varsayımları](simulation/README.md).
 
 ### Geliştirme
 
